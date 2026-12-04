@@ -204,6 +204,7 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 .goldLogo.pressing{opacity:.7}
 @media(max-width:700px){.goldLogo b{font-size:14px;letter-spacing:1px;white-space:normal;line-height:1.25}.goldLogo span{font-size:9px;letter-spacing:4px}}
 .lpHint{font-size:11px;color:var(--muted);text-align:center;margin:-6px 0 8px}
+body:has(#listView.hidden) #alertStack,body.inTable #alertStack,body.inTable #unprintBar{display:none!important}
 #alertStack{position:fixed;top:60px;right:12px;z-index:280;display:flex;flex-direction:column;gap:10px;width:330px;max-width:calc(100vw - 24px);max-height:calc(100vh - 80px);overflow-y:auto}
 .otTabs button.glow,.chip.glow{position:relative;border-color:#ff7a00!important;animation:glowLine 1.2s ease-in-out infinite}
 @keyframes glowLine{0%,100%{box-shadow:0 0 0 2px #ff7a00,0 0 6px 2px rgba(255,122,0,.35)}50%{box-shadow:0 0 0 3px #ffb300,0 0 18px 6px rgba(255,160,0,.65)}}
@@ -395,7 +396,7 @@ body:has(#listView:not(.hidden)) #topRight{display:none}
 .bpRow .q{text-align:right;font-weight:800}.bpRow .a{text-align:right;font-weight:800}
 .bpSum{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:baseline;border-top:2px solid #222;margin-top:10px;padding-top:12px}
 .bpSum span:first-child{color:#777;font-size:14px}.bpSum span:nth-child(2){text-align:right;font-weight:700}.bpSum b{font-size:26px;color:#b71c1c}
-.bpBank{text-align:center;color:#777;font-size:12px;margin-top:12px}
+.bpBank{text-align:left;color:#444;font-size:14px;margin-top:12px;line-height:1.6}.bpBank b{font-size:16px;color:#111}
 .billTabs{display:flex;gap:6px;padding:0 16px 8px}.billTabs button{flex:1;border:1px solid #e5dccb;background:#fff;border-radius:10px;padding:9px 6px;font-weight:800;font-size:13px}
 .billTabs button.on{background:#6b3f18;color:#fff;border-color:#6b3f18}
 .billChip{background:#6b3f18!important;color:#fff!important;border-color:#6b3f18!important}
@@ -708,7 +709,12 @@ function chg(kind,id,d){
 async function toggleStaffEdit(){if(staffEdit){staffEdit=false;renderCart();return;}if(await askPin())staffEdit=true;renderCart();}
 function payInfo(){const ov=modal(`<div class="modal" style="max-width:440px"><div class="mHead"><h3>결제 안내</h3><button class="xBtn">×</button></div><div class="mBody" style="font-size:18px;line-height:1.8">
   <div>💳 식사 후 <b>카운터에서 결제</b>해 주세요.</div><div style="margin-top:10px">🏦 계좌이체<br><b class="notranslate">${esc(BANK_INFO)}</b></div>${KAKAOPAY_LINK?`<a class="btn pri" style="display:block;text-align:center;margin-top:14px;text-decoration:none" href="${KAKAOPAY_LINK}" target="_blank">카카오페이 송금</a>`:''}
-  <div class="totalRow" style="margin-top:12px"><span>총 금액</span><span>${won(sumMap(tItems(curTable)).t+sumMap(pItems(curTable)).t)}</span></div></div></div>`);ov.querySelector('.xBtn').onclick=()=>ov.remove();}
+  <div class="totalRow" style="margin-top:12px"><span>총 금액</span><span>${won(sumMap(tItems(curTable)).t+sumMap(pItems(curTable)).t)}</span></div>
+  <button class="btn pri notranslate" data-prall style="display:block;width:100%;margin-top:14px;font-size:18px;padding:14px 10px">🖨 전체 출력 (금액 포함)</button></div></div>`);ov.querySelector('.xBtn').onclick=()=>ov.remove();
+  const pb=ov.querySelector('[data-prall]');pb.onclick=async()=>{const n=curTable;const b=billOf([n]);
+    if(!b.lines.length){alertModal(n+'번 테이블은 아직 주문한 메뉴가 없습니다.');return;}
+    if(customerMode&&!(await confirmModal(`${n}번 테이블 주문 전체를\n금액과 함께 출력할까요?`,'출력')))return;
+    pb.disabled=true;pb.textContent='출력 중…';const ok=await printBill(b);pb.disabled=false;pb.textContent='🖨 전체 출력 (금액 포함)';if(ok)ov.remove();};}
 
 /* ===== 근거리 주문 제한 (QR 손님만): 매장 반경 안에서만 주문 ===== */
 const STORE_GEO={lat:37.48132,lng:126.88378}; // 대륭포스트타워6차 (가산)
@@ -882,13 +888,13 @@ function showBill(n,grpFirst){
     if(!b.lines.length){ov.querySelector('.mBody').innerHTML='<div class="empty" style="padding:30px 0">주문 내역이 없습니다.</div>';ov.querySelector('[data-pr]').disabled=true;return;}
     ov.querySelector('[data-pr]').disabled=false;
     ov.querySelector('.mBody').innerHTML=`<div class="billPaper">
-      <div class="bpStore">${esc(STORE_NAME)}</div><div class="bpTitle">영 수 증</div>
+      <div class="bpStore">${esc(STORE_NAME)}</div><div class="bpTitle">영 수 증</div><div style="text-align:center;font-size:14px;color:#444;margin:-2px 0 8px">상호: ${esc(STORE_NAME)}</div>
       <div class="bpMeta"><b>${esc(billTitle(b))}</b><span>${new Date().toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</span></div>
       <div class="bpHead"><span>메뉴</span><span>수량</span><span>금액</span></div>
       ${b.lines.map(l=>`<div class="bpRow"><span class="nm">${esc(l.name)}<small>${l.price?won(l.price):'서비스'}</small></span><span class="q">${l.qty}</span><span class="a">${l.price?won(l.price*l.qty):'0원'}</span></div>`).join('')}
       ${b.per&&b.per.length?`<div class="bpPer"><div class="bpPerT">테이블별 금액</div>${b.per.map(x=>`<div><span>${x.n}번</span><b>${won(x.t)}</b></div>`).join('')}</div>`:''}
       <div class="bpSum"><span>총 ${b.qty}개</span><span>합계</span><b>${won(b.total)}</b></div>
-      <div class="bpBank">계좌이체 · ${esc(BANK_INFO)}</div></div>`;};
+      <div class="bpBank">식사 후 카운터에서 결제해 주세요.<br>계좌이체<br><b class="notranslate">${esc(BANK_INFO)}</b></div></div>`;};
   const ov=modal(`<div class="modal" style="max-width:460px"><div class="mHead"><h3>🧾 영수증</h3><button class="xBtn">×</button></div>
     ${gg?`<div class="billTabs"><button data-b="one" class="${grpFirst?'':'on'}">${n}번만</button><button data-b="grp" class="${grpFirst?'on':''}">단체 ${gLabel(gg)} 합산 (${gTables(gg)}번)</button></div>`:''}
     <div class="mBody"></div><div class="mFoot"><button class="btn" data-x>닫기</button><button class="btn pri" data-pr>🖨 영수증 출력</button></div></div>`);
@@ -901,10 +907,11 @@ function showBill(n,grpFirst){
 function rasterBill(b){
   const c=document.createElement('canvas');c.width=PRINT_W;const ctx=c.getContext('2d');const F=(w,sz)=>`${w} ${sz}px "Noto Sans KR",sans-serif`;
   const fitFont=(txt,w,max,min,weight)=>{let fs=max;ctx.font=F(weight,fs);while(ctx.measureText(txt).width>w&&fs>min){fs-=2;ctx.font=F(weight,fs);}return fs;};
-  const H=330+b.lines.length*96+300+((b.per&&b.per.length)?b.per.length*40+70:0);c.height=H;ctx.fillStyle='#fff';ctx.fillRect(0,0,PRINT_W,H);ctx.fillStyle='#000';ctx.textBaseline='top';
+  const H=380+b.lines.length*96+400+((b.per&&b.per.length)?b.per.length*40+70:0);c.height=H;ctx.fillStyle='#fff';ctx.fillRect(0,0,PRINT_W,H);ctx.fillStyle='#000';ctx.textBaseline='top';
   const center=(t,y)=>ctx.fillText(t,(PRINT_W-ctx.measureText(t).width)/2,y);const right=(t,y)=>ctx.fillText(t,PRINT_W-ctx.measureText(t).width,y);
   const dash=y=>{for(let x=0;x<PRINT_W;x+=14)ctx.fillRect(x,y,7,2);};
-  let y=4;ctx.font=F(900,40);center(STORE_NAME,y);y+=54;ctx.font=F(700,30);center('영  수  증',y);y+=50;
+  let y=4;ctx.font=F(900,40);center(STORE_NAME,y);y+=54;ctx.font=F(700,30);center('영  수  증',y);y+=46;
+  ctx.font=F(600,26);center('상호: '+STORE_NAME,y);y+=42;
   ctx.fillRect(0,y,PRINT_W,3);y+=14;
   const tt=billTitle(b);fitFont(tt,PRINT_W-200,52,28,900);ctx.fillText(tt,0,y);
   const d=new Date(b.printedAt);ctx.font=F(500,24);right(`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`,y+18);y+=70;
@@ -915,7 +922,8 @@ function rasterBill(b){
     b.per.forEach(x=>{ctx.font=F(600,28);ctx.fillText(`  ${x.n}번`,0,y);ctx.font=F(800,28);right(won(x.t),y);y+=40;});y+=4;dash(y);y+=10;}
   y+=6;ctx.fillRect(0,y,PRINT_W,3);y+=16;
   ctx.font=F(800,30);ctx.fillText('합계 금액',0,y+2);ctx.font=F(500,24);ctx.fillText(`총 ${b.qty}개`,0,y+40);ctx.font=F(900,56);right(won(b.total),y);y+=76;
-  y+=10;dash(y);y+=16;ctx.font=F(500,24);fitFont('계좌이체  '+BANK_INFO,PRINT_W,24,16,500);center('계좌이체  '+BANK_INFO,y);y+=38;
+  y+=10;dash(y);y+=16;ctx.font=F(500,26);ctx.fillText('식사 후 카운터에서 결제해 주세요.',0,y);y+=42;
+  ctx.font=F(700,28);ctx.fillText('계좌이체',0,y);y+=40;fitFont(BANK_INFO,PRINT_W,36,20,900);ctx.fillText(BANK_INFO,0,y);y+=56;
   ctx.font=F(700,28);center('감사합니다',y);y+=50;
   const Hc=Math.min(H,y+10);return rasterBands(ctx,Hc);}
 // 감열 프린터용: 그림을 96줄씩 잘라 여러 번 보냄 (한 번에 크게 보내면 프린터 버퍼가 넘쳐 중간부터 글자가 깨짐)
@@ -940,10 +948,13 @@ async function printBill(b){
 function markDone(id){if(id&&db)db.collection(COL.events).doc(id).update({done:true,doneBy:DEVICE_ID,doneAt:Date.now()}).catch(e=>{if(e&&e.code==='permission-denied'&&!_permWarned){_permWarned=true;alertModal('처리 상태를 다른 태블릿과 공유하지 못했습니다.\nFirebase 보안 규칙에서 gogiyaOrderEvents 수정(update) 허용이 필요합니다.','Firebase 설정 필요');}});}
 function removeAlert(id){const st=document.getElementById('alertStack');const el=st&&st.querySelector(`.oAlert[data-eid="${id}"]`);if(el){el.remove();const n=st.querySelectorAll('.oAlert').length,a=st.querySelector('.oaAll');if(n<=1&&a)a.remove();}}
 let _heldAlerts=[];
+// 테이블 주문 화면이면 body에 inTable 표시 → 주문 알림·인쇄 경고창을 숨김 (예전 태블릿 브라우저에서도 확실히 숨기도록 클래스로 처리)
+function syncInTable(){const lv=document.getElementById('listView');if(lv)document.body.classList.toggle('inTable',lv.classList.contains('hidden'));}
+(function(){const lv=document.getElementById('listView');if(lv){new MutationObserver(syncInTable).observe(lv,{attributes:true,attributeFilter:['class']});}syncInTable();})();
 function showOrderAlert(v,eid,quiet){
   // 직원용 태블릿이 손님 테이블 주문 화면에 있을 때는 알림창을 띄우지 않음(손님이 눌러 다른 테이블로 넘어가는 것 방지) → 테이블 목록으로 돌아오면 표시
-  // 알림창은 '전체 테이블 목록' 화면이거나 '인쇄 담당(프린터 지정)' 태블릿에서만 표시
-  if(curTable!=null&&!isPrintMaster()){_heldAlerts.push([v,eid]);return;}
+  // 알림창은 '전체 테이블 목록' 화면에서만 표시 (인쇄 담당 태블릿도 테이블 주문 화면에서는 숨김 · 인쇄는 그대로 됨)
+  if(curTable!=null||document.getElementById('listView').classList.contains('hidden')){_heldAlerts.push([v,eid]);return;}
   if(eid&&document.querySelector(`.oAlert[data-eid="${eid}"]`))return;
   const st=document.getElementById('alertStack');const el=document.createElement('div');el.className='oAlert'+(v.isAdd?' add':'');if(eid)el.dataset.eid=eid;el.dataset.ts=v._ts||Date.now();
   const tm=new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});
